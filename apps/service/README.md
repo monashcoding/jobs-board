@@ -23,7 +23,6 @@ This is the backend scraping service for MPLOY, a job board aggregator focused o
 │   └── scraper/
 │       ├── scraper.go        # Base scraper interface and utilities
 │       └── sites/            # Site-specific scrapers
-│           ├── gradcon.go    # GradConnection scraper
 │           ├── linkedin.go   # LinkedIn jobs scraper
 │           └── prosple.go    # Prosple scraper
 ├── go.mod                    # Go module definition

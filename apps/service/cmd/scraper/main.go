@@ -18,7 +18,6 @@ import (
 	"github.com/monashcoding/mploy-golang-core/internal/scraper"
 	"github.com/monashcoding/mploy-golang-core/internal/scraper/sites/airwallex"
 	"github.com/monashcoding/mploy-golang-core/internal/scraper/sites/atlassian"
-	"github.com/monashcoding/mploy-golang-core/internal/scraper/sites/gradcon"
 	"github.com/monashcoding/mploy-golang-core/internal/scraper/sites/janestreet"
 	"github.com/monashcoding/mploy-golang-core/internal/scraper/sites/linkedin"
 	"github.com/monashcoding/mploy-golang-core/internal/scraper/sites/prosple"
@@ -170,7 +169,6 @@ func RunScraper() {
 func initializeScrapers() []scraper.Scraper {
 	// Create all scrapers
 	allScrapers := []scraper.Scraper{
-		gradcon.NewGradconScraper(),
 		prosple.NewProspleScraper(),
 		linkedin.NewLinkedInScraper(),
 		janestreet.NewJaneStreetScraper(),
