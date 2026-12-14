@@ -10,7 +10,6 @@ func GetSourceOverrideMap() map[string]models.Source {
 }
 
 var sourceOverrideMap = map[string]models.Source{
-	"Macquarie Group":    models.GRADCONNECTION,
 	"Optiver":            models.PROSPLE,
 	"Susquehanna":        models.PROSPLE,
 	"IMC":                models.PROSPLE,

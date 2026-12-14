@@ -2,6 +2,7 @@ package prosple
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/monashcoding/mploy-golang-core/internal/models"
@@ -68,28 +69,17 @@ func ProspleLocationsToMPLOYLocationTypes(opportunity Opportunity) ([]models.Loc
 	seen := map[models.LocationType]struct{}{}
 	rawLocations := []string{} // every label we saw, for the overseas check
 
-	add := func(label string) {
-		rawLocations = append(rawLocations, label)
-
-		location, known := utils.AustralianLocationFor(label)
-		if !known {
-			// Reported so the shared table can be grown from real scrape output
-			// rather than guesswork.
-			utils.RecordUnmappedLocation("Prosple", label)
-			location = utils.OverseasLocationFor(label)
-		}
-
+	add := func(location models.LocationType) {
 		if _, exists := seen[location]; !exists {
 			locations = append(locations, location)
 			seen[location] = struct{}{}
 		}
 	}
 
-	for _, location := range opportunity.PhysicalLocations {
-		add(location.Label)
-		for _, child := range location.Children {
-			add(child.Label)
-		}
+	for _, address := range opportunity.GeoAddresses {
+		rawLocations = append(rawLocations, address.Label)
+
+		add(prospleAddressLocation(address))
 	}
 
 	// A nationwide marker alongside a specific state says nothing the state
@@ -234,4 +224,56 @@ func ParseProspleTimeString(timeStr string) *time.Time {
 	} else {
 		return &parsedTime
 	}
+}
+
+// prospleAddressLocation maps one geoAddress to a location.
+//
+// The region is the full state name ("New South Wales"), which the shared
+// table knows, so it is trusted first. Without a usable region the address is
+// matched on its label, which normally carries the state abbreviation, and
+// only then on the bare town name, which several states can share.
+func prospleAddressLocation(address GeoAddress) models.LocationType {
+	country := strings.TrimSpace(address.Country)
+	australian := strings.EqualFold(country, "Australia") ||
+		strings.EqualFold(country, "AU") || strings.EqualFold(country, "AUS")
+
+	if country != "" && !australian {
+		// Matched only against the overseas table: "Victoria, British
+		// Columbia, Canada" must not become VIC.
+		return utils.OverseasLocationFor(address.Label, country)
+	}
+
+	if location, known := australianLocationOf(address.Region); known {
+		return location
+	}
+
+	if !australian {
+		// No country and no recognisable state: an overseas place name in the
+		// label decides it before any Australian town lookup can.
+		if _, overseas := utils.FindOverseasToken(address.Label); overseas {
+			return utils.OverseasLocationFor(address.Label)
+		}
+	}
+
+	for _, place := range []string{address.Label, address.Locality} {
+		if location, known := australianLocationOf(place); known {
+			return location
+		}
+	}
+
+	// Reported so the shared table can be grown from real scrape output
+	// rather than guesswork.
+	utils.RecordUnmappedLocation("Prosple", address.Label)
+	if australian {
+		// Known to be in Australia, just not where.
+		return models.AUSTRALIA
+	}
+	return utils.OverseasLocationFor(address.Label)
+}
+
+func australianLocationOf(place string) (models.LocationType, bool) {
+	if strings.TrimSpace(place) == "" {
+		return "", false
+	}
+	return utils.AustralianLocationFor(place)
 }

@@ -44,7 +44,7 @@ Optional overrides (leave unset to run everything):
 ```
 BOARD_MAX_LISTINGS=100
 BOARD_MAX_PER_EMPLOYER=5
-RUN_SCRAPERS=GradConnection,Prosple,LinkedIn,JaneStreet,Atlassian
+RUN_SCRAPERS=Prosple,LinkedIn,JaneStreet,Atlassian,Airwallex
 RUN_PIPELINE_STEPS=WriteJSON,Normalisation,Deduplication,Synchronisation,AIParser,Upload
 SCRAPER_JOB_LIMITS=LINKEDIN:10,GRADCONNECTION:5
 ```
