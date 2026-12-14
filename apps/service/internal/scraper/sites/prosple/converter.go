@@ -79,37 +79,7 @@ func ProspleLocationsToMPLOYLocationTypes(opportunity Opportunity) ([]models.Loc
 	for _, address := range opportunity.GeoAddresses {
 		rawLocations = append(rawLocations, address.Label)
 
-		country := strings.TrimSpace(address.Country)
-		_, overseasLabel := utils.FindOverseasToken(address.Label)
-		foreign := country != "" && !strings.EqualFold(country, "Australia") && !strings.EqualFold(country, "AU")
-		if foreign || (country == "" && overseasLabel) {
-			// Matched only against the overseas table: "Victoria, British
-			// Columbia, Canada" must not become VIC.
-			add(utils.OverseasLocationFor(address.Label, country))
-			continue
-		}
-
-		// The region is the full state name, which the shared table knows. A
-		// nationwide address has no region or locality and its label is
-		// "Australia"; anything else Prosple spells oddly may still be
-		// recognisable from the town or the full label.
-		var location models.LocationType
-		known := false
-		for _, place := range []string{address.Region, address.Locality, address.Label} {
-			if strings.TrimSpace(place) == "" {
-				continue
-			}
-			if location, known = utils.AustralianLocationFor(place); known {
-				break
-			}
-		}
-		if !known {
-			// Reported so the shared table can be grown from real scrape output
-			// rather than guesswork.
-			utils.RecordUnmappedLocation("Prosple", address.Label)
-			location = models.AUSTRALIA
-		}
-		add(location)
+		add(prospleAddressLocation(address))
 	}
 
 	// A nationwide marker alongside a specific state says nothing the state
@@ -254,4 +224,56 @@ func ParseProspleTimeString(timeStr string) *time.Time {
 	} else {
 		return &parsedTime
 	}
+}
+
+// prospleAddressLocation maps one geoAddress to a location.
+//
+// The region is the full state name ("New South Wales"), which the shared
+// table knows, so it is trusted first. Without a usable region the address is
+// matched on its label, which normally carries the state abbreviation, and
+// only then on the bare town name, which several states can share.
+func prospleAddressLocation(address GeoAddress) models.LocationType {
+	country := strings.TrimSpace(address.Country)
+	australian := strings.EqualFold(country, "Australia") ||
+		strings.EqualFold(country, "AU") || strings.EqualFold(country, "AUS")
+
+	if country != "" && !australian {
+		// Matched only against the overseas table: "Victoria, British
+		// Columbia, Canada" must not become VIC.
+		return utils.OverseasLocationFor(address.Label, country)
+	}
+
+	if location, known := australianLocationOf(address.Region); known {
+		return location
+	}
+
+	if !australian {
+		// No country and no recognisable state: an overseas place name in the
+		// label decides it before any Australian town lookup can.
+		if _, overseas := utils.FindOverseasToken(address.Label); overseas {
+			return utils.OverseasLocationFor(address.Label)
+		}
+	}
+
+	for _, place := range []string{address.Label, address.Locality} {
+		if location, known := australianLocationOf(place); known {
+			return location
+		}
+	}
+
+	// Reported so the shared table can be grown from real scrape output
+	// rather than guesswork.
+	utils.RecordUnmappedLocation("Prosple", address.Label)
+	if australian {
+		// Known to be in Australia, just not where.
+		return models.AUSTRALIA
+	}
+	return utils.OverseasLocationFor(address.Label)
+}
+
+func australianLocationOf(place string) (models.LocationType, bool) {
+	if strings.TrimSpace(place) == "" {
+		return "", false
+	}
+	return utils.AustralianLocationFor(place)
 }

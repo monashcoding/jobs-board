@@ -90,6 +90,12 @@ func TestProspleLocationsFromGeoAddresses(t *testing.T) {
 			want:  []models.LocationType{models.WA},
 		},
 		{
+			name:  "country code AUS counts as Australia",
+			title: "Graduate Developer",
+			geo:   []prosple.GeoAddress{geo("Melbourne, VIC, AUS", "AUS", "Victoria", "Melbourne")},
+			want:  []models.LocationType{models.VIC},
+		},
+		{
 			name:  "unrecognised region falls back to locality",
 			title: "Graduate Developer",
 			geo:   []prosple.GeoAddress{geo("Hobart", "Australia", "Tas.", "Hobart")},
@@ -100,6 +106,24 @@ func TestProspleLocationsFromGeoAddresses(t *testing.T) {
 			title: "Graduate Developer",
 			geo:   []prosple.GeoAddress{geo("Somewhere, TAS, Australia", "Australia", "Tas.", "Somewhere")},
 			want:  []models.LocationType{models.TAS},
+		},
+		{
+			name:  "label's state wins over a town name several states share",
+			title: "Graduate Developer",
+			geo:   []prosple.GeoAddress{geo("Richmond, NSW, Australia", "Australia", "N.S.W.", "Richmond")},
+			want:  []models.LocationType{models.NSW},
+		},
+		{
+			name:  "Australian town named after an overseas city keeps its state",
+			title: "Graduate Developer",
+			geo:   []prosple.GeoAddress{geo("Toronto, NSW, Australia", "", "New South Wales", "Toronto")},
+			want:  []models.LocationType{models.NSW},
+		},
+		{
+			name:  "unmappable place with no country is not assumed Australian",
+			title: "Graduate Developer",
+			geo:   []prosple.GeoAddress{geo("Wellington", "", "", "Wellington")},
+			want:  []models.LocationType{models.OTHERS},
 		},
 		{
 			name:  "APAC country maps to APAC",
