@@ -79,24 +79,34 @@ func ProspleLocationsToMPLOYLocationTypes(opportunity Opportunity) ([]models.Loc
 	for _, address := range opportunity.GeoAddresses {
 		rawLocations = append(rawLocations, address.Label)
 
-		if !strings.EqualFold(strings.TrimSpace(address.Country), "Australia") {
+		country := strings.TrimSpace(address.Country)
+		_, overseasLabel := utils.FindOverseasToken(address.Label)
+		foreign := country != "" && !strings.EqualFold(country, "Australia") && !strings.EqualFold(country, "AU")
+		if foreign || (country == "" && overseasLabel) {
 			// Matched only against the overseas table: "Victoria, British
 			// Columbia, Canada" must not become VIC.
-			add(utils.OverseasLocationFor(address.Label, address.Country))
+			add(utils.OverseasLocationFor(address.Label, country))
 			continue
 		}
 
-		// The region is the full state name, which the shared table knows; a
-		// nationwide address has no region and its label is "Australia".
-		place := address.Region
-		if strings.TrimSpace(place) == "" {
-			place = address.Label
+		// The region is the full state name, which the shared table knows. A
+		// nationwide address has no region or locality and its label is
+		// "Australia"; anything else Prosple spells oddly may still be
+		// recognisable from the town or the full label.
+		var location models.LocationType
+		known := false
+		for _, place := range []string{address.Region, address.Locality, address.Label} {
+			if strings.TrimSpace(place) == "" {
+				continue
+			}
+			if location, known = utils.AustralianLocationFor(place); known {
+				break
+			}
 		}
-		location, known := utils.AustralianLocationFor(place)
 		if !known {
 			// Reported so the shared table can be grown from real scrape output
 			// rather than guesswork.
-			utils.RecordUnmappedLocation("Prosple", place)
+			utils.RecordUnmappedLocation("Prosple", address.Label)
 			location = models.AUSTRALIA
 		}
 		add(location)

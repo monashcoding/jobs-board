@@ -78,6 +78,30 @@ func TestProspleLocationsFromGeoAddresses(t *testing.T) {
 			want: []models.LocationType{models.OTHERS},
 		},
 		{
+			name:  "missing country still finds the state",
+			title: "Graduate Developer",
+			geo:   []prosple.GeoAddress{geo("Sydney, NSW, Australia", "", "New South Wales", "Sydney")},
+			want:  []models.LocationType{models.NSW},
+		},
+		{
+			name:  "country code AU counts as Australia",
+			title: "Graduate Developer",
+			geo:   []prosple.GeoAddress{geo("Perth, WA, AU", "AU", "Western Australia", "Perth")},
+			want:  []models.LocationType{models.WA},
+		},
+		{
+			name:  "unrecognised region falls back to locality",
+			title: "Graduate Developer",
+			geo:   []prosple.GeoAddress{geo("Hobart", "Australia", "Tas.", "Hobart")},
+			want:  []models.LocationType{models.TAS},
+		},
+		{
+			name:  "unrecognised region and locality fall back to label",
+			title: "Graduate Developer",
+			geo:   []prosple.GeoAddress{geo("Somewhere, TAS, Australia", "Australia", "Tas.", "Somewhere")},
+			want:  []models.LocationType{models.TAS},
+		},
+		{
 			name:  "APAC country maps to APAC",
 			title: "Technology Graduate",
 			geo:   []prosple.GeoAddress{geo("Singapore", "Singapore", "", "Singapore")},
