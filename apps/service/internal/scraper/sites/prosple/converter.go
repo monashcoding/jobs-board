@@ -2,6 +2,7 @@ package prosple
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/monashcoding/mploy-golang-core/internal/models"
@@ -68,28 +69,37 @@ func ProspleLocationsToMPLOYLocationTypes(opportunity Opportunity) ([]models.Loc
 	seen := map[models.LocationType]struct{}{}
 	rawLocations := []string{} // every label we saw, for the overseas check
 
-	add := func(label string) {
-		rawLocations = append(rawLocations, label)
-
-		location, known := utils.AustralianLocationFor(label)
-		if !known {
-			// Reported so the shared table can be grown from real scrape output
-			// rather than guesswork.
-			utils.RecordUnmappedLocation("Prosple", label)
-			location = utils.OverseasLocationFor(label)
-		}
-
+	add := func(location models.LocationType) {
 		if _, exists := seen[location]; !exists {
 			locations = append(locations, location)
 			seen[location] = struct{}{}
 		}
 	}
 
-	for _, location := range opportunity.PhysicalLocations {
-		add(location.Label)
-		for _, child := range location.Children {
-			add(child.Label)
+	for _, address := range opportunity.GeoAddresses {
+		rawLocations = append(rawLocations, address.Label)
+
+		if !strings.EqualFold(strings.TrimSpace(address.Country), "Australia") {
+			// Matched only against the overseas table: "Victoria, British
+			// Columbia, Canada" must not become VIC.
+			add(utils.OverseasLocationFor(address.Label, address.Country))
+			continue
 		}
+
+		// The region is the full state name, which the shared table knows; a
+		// nationwide address has no region and its label is "Australia".
+		place := address.Region
+		if strings.TrimSpace(place) == "" {
+			place = address.Label
+		}
+		location, known := utils.AustralianLocationFor(place)
+		if !known {
+			// Reported so the shared table can be grown from real scrape output
+			// rather than guesswork.
+			utils.RecordUnmappedLocation("Prosple", place)
+			location = models.AUSTRALIA
+		}
+		add(location)
 	}
 
 	// A nationwide marker alongside a specific state says nothing the state

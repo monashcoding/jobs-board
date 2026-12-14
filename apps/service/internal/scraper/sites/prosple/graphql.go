@@ -58,13 +58,8 @@ type Opportunity struct {
 			Label string `json:"label"`
 		} `json:"category"`
 	} `json:"startDate"`
-	PhysicalLocations []struct {
-		Label    string `json:"label"`
-		Children []struct {
-			Label string `json:"label"`
-		} `json:"children"`
-	} `json:"physicalLocations"`
-	StudyFields []struct {
+	GeoAddresses []GeoAddress `json:"geoAddresses"`
+	StudyFields  []struct {
 		Label string `json:"label"`
 	} `json:"studyFields"`
 	WorkingRights []struct {
@@ -73,6 +68,17 @@ type Opportunity struct {
 			Label string `json:"label"`
 		} `json:"children"`
 	} `json:"workingRights"`
+}
+
+// GeoAddress is one place an opportunity is offered. Prosple replaced the
+// physicalLocations tree with these in late 2026. Region is the full state or
+// province name ("New South Wales") and is empty for a nationwide address,
+// whose label is then just the country.
+type GeoAddress struct {
+	Label    string `json:"label"`
+	Country  string `json:"country"`
+	Region   string `json:"region"`
+	Locality string `json:"locality"`
 }
 
 type Error struct {
@@ -148,15 +154,14 @@ func GetGraphQlQuery() string {
       }
       applicationsOpenDate
       applicationsCloseDate
-      locationDescription
       studyFields {
         label
       }
-      physicalLocations {
+      geoAddresses {
         label
-        children {
-          label
-        }
+        country
+        region
+        locality
       }
       parentEmployer {
         title
