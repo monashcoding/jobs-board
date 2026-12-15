@@ -5,7 +5,8 @@ import { Button, Menu } from "@mantine/core";
 import { IconMenu2, IconSearch, IconLogout } from "@tabler/icons-react";
 import Logo from "@/components/layout/logo";
 import SearchBar from "@/components/search/search-bar";
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { JOB_TYPE_NAV_ITEMS, useJobTypeNav } from "./job-type-nav";
 import { usePathname } from "next/navigation";
 import { useMacSession } from "@monashcoding/auth/react";
 import { signOutCentral } from "@/lib/session";
@@ -15,9 +16,10 @@ export const NavBarMobile = () => {
   const pathname = usePathname();
   const session = useMacSession();
 
+  const { goToJobType, isActive } = useJobTypeNav();
+
   const menuItems = [
     { href: "/", label: "Home" },
-    { href: "/jobs", label: "Jobs" },
     { href: "/my-applications", label: "Applications" },
     { href: "/statistics", label: "Statistics" },
     ...(session.status === "signed-in"
@@ -61,15 +63,27 @@ export const NavBarMobile = () => {
                 {session.user?.email && (
                   <Menu.Label>{session.user.email}</Menu.Label>
                 )}
-                {menuItems.map((item) => (
-                  <Menu.Item
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    className={pathname === item.href ? "font-bold" : ""}
-                  >
-                    {item.label}
-                  </Menu.Item>
+                {menuItems.map((item, i) => (
+                  <Fragment key={item.href}>
+                    <Menu.Item
+                      component={Link}
+                      href={item.href}
+                      className={pathname === item.href ? "font-bold" : ""}
+                    >
+                      {item.label}
+                    </Menu.Item>
+                    {/* Jobs sits after Home, split by type like the desktop nav. */}
+                    {i === 0 &&
+                      JOB_TYPE_NAV_ITEMS.map(({ type, label }) => (
+                        <Menu.Item
+                          key={type}
+                          onClick={() => goToJobType(type)}
+                          className={isActive(type) ? "font-bold" : ""}
+                        >
+                          {label}
+                        </Menu.Item>
+                      ))}
+                  </Fragment>
                 ))}
                 {session.status === "signed-in" && (
                   <>
