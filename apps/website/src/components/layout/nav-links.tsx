@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { useMacSession } from "@monashcoding/auth/react";
 import { signOutCentral, useProfileImage } from "@/lib/session";
 import { Avatar, Menu } from "@mantine/core";
-import { IconUser, IconLogout } from "@tabler/icons-react";
+import { IconUser, IconLogout, IconChevronDown } from "@tabler/icons-react";
+import { JOB_TYPE_NAV_ITEMS, useJobTypeNav } from "./job-type-nav";
 
 export default function NavLinks() {
   const pathname = usePathname();
   const session = useMacSession();
+  const { goToJobType, isActive } = useJobTypeNav();
   const profileImage = useProfileImage(session.status === "signed-in");
 
   const linkClass = (href: string) =>
@@ -20,9 +22,28 @@ export default function NavLinks() {
       <Link className={linkClass("/")} href="/">
         Home
       </Link>
-      <Link className={linkClass("/jobs")} href="/jobs">
-        Jobs
-      </Link>
+      <Menu trigger="click-hover" position="bottom" offset={8} openDelay={50}>
+        <Menu.Target>
+          <button
+            type="button"
+            className={`${linkClass("/jobs")} inline-flex items-center gap-1`}
+          >
+            Jobs
+            <IconChevronDown size={16} />
+          </button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {JOB_TYPE_NAV_ITEMS.map(({ type, label }) => (
+            <Menu.Item
+              key={type}
+              onClick={() => goToJobType(type)}
+              className={isActive(type) ? "font-bold" : ""}
+            >
+              {label}
+            </Menu.Item>
+          ))}
+        </Menu.Dropdown>
+      </Menu>
       <Link className={linkClass("/my-applications")} href="/my-applications">
         Applications
       </Link>
