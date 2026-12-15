@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -29,7 +30,7 @@ func SendScraperLogsEmbed(logs []LogEntry) error {
 
 	for _, entry := range logs {
 		logLine := fmt.Sprintf("%s\n",
-			strings.TrimSpace(entry.Message))
+			RedactSecrets(strings.TrimSpace(entry.Message)))
 
 		// If adding this line would exceed the description limit, start a new batch
 		if currentBatch.Len()+len(logLine)+4 > maxDescriptionLength { // +4 for the closing ```
@@ -130,6 +131,39 @@ func SendScraperStartEmbed() error {
 	return sendDiscordWebhook(webhookURL, payload)
 }
 
+// secretEnvVars are environment variables whose values must never reach
+// Discord, even if an error message happens to quote one verbatim.
+var secretEnvVars = []string{
+	"BRIGHTDATA_PASSWORD",
+	"BRIGHTDATA_API_TOKEN",
+	"OPENAI_API_KEY",
+	"MONGODB_URI",
+	"DISCORD_WEBHOOK_URL",
+}
+
+var (
+	// urlUserinfo matches the "user:pass@" part of a URL, as in the BrightData
+	// proxy URL or a MongoDB connection string.
+	urlUserinfo = regexp.MustCompile(`://[^/@\s"']+@`)
+	// urlQuery matches a URL's query string, which can carry tokens.
+	urlQuery = regexp.MustCompile(`(://[^\s"'?]*)\?[^\s"']*`)
+)
+
+// RedactSecrets strips credentials from text bound for Discord: URL userinfo,
+// URL query strings, and the values of known secret environment variables.
+// Scraper errors can quote the proxy URL, which embeds the BrightData password.
+func RedactSecrets(s string) string {
+	for _, name := range secretEnvVars {
+		// Short values would mask unrelated text; none of these are short.
+		if v := os.Getenv(name); len(v) >= 8 {
+			s = strings.ReplaceAll(s, v, "["+name+"]")
+		}
+	}
+	s = urlUserinfo.ReplaceAllString(s, "://[redacted]@")
+	s = urlQuery.ReplaceAllString(s, "$1?[redacted]")
+	return s
+}
+
 // maxEmbedFieldValue is Discord's limit on the length of an embed field value.
 const maxEmbedFieldValue = 1024
 
@@ -183,7 +217,7 @@ func formatSourceResult(r SourceResult) string {
 
 	switch {
 	case r.Err != nil:
-		msg := strings.ReplaceAll(strings.TrimSpace(r.Err.Error()), "`", "'")
+		msg := strings.ReplaceAll(RedactSecrets(strings.TrimSpace(r.Err.Error())), "`", "'")
 		if runes := []rune(msg); len(runes) > maxSourceErrorLength {
 			msg = string(runes[:maxSourceErrorLength-1]) + "…"
 		}
