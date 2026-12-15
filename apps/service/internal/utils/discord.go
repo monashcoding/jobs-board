@@ -130,8 +130,85 @@ func SendScraperStartEmbed() error {
 	return sendDiscordWebhook(webhookURL, payload)
 }
 
-// SendScraperCompleteEmbed sends a Discord embed notification when the scraper completes
-func SendScraperCompleteEmbed(startTime time.Time, totalListings int) error {
+// maxEmbedFieldValue is Discord's limit on the length of an embed field value.
+const maxEmbedFieldValue = 1024
+
+// maxSourceErrorLength caps how much of one source's error is shown, so a
+// verbose error (a whole HTML error page, say) cannot crowd out the others.
+const maxSourceErrorLength = 180
+
+// SourceResult is the outcome of running one scraper source in a run.
+type SourceResult struct {
+	Name     string
+	Listings int
+	// Err is set when the scraper returned an error; its listings are lost.
+	Err error
+	// Recovered is set when the listings came from an earlier attempt's
+	// checkpoint rather than being scraped in this attempt.
+	Recovered bool
+	Duration  time.Duration
+}
+
+// Healthy reports whether the source produced listings. A source that returns
+// nothing without an error is not healthy: every live source has listings, so
+// zero means it broke quietly, and its stale listings stop expiring.
+func (r SourceResult) Healthy() bool {
+	return r.Err == nil && r.Listings > 0
+}
+
+// FormatSourceResults renders one line per source for the completion embed,
+// fitted to Discord's field limit.
+func FormatSourceResults(results []SourceResult) string {
+	if len(results) == 0 {
+		return "No sources ran."
+	}
+
+	lines := make([]string, 0, len(results))
+	for _, r := range results {
+		lines = append(lines, formatSourceResult(r))
+	}
+
+	out := strings.Join(lines, "\n")
+	if runes := []rune(out); len(runes) > maxEmbedFieldValue {
+		out = string(runes[:maxEmbedFieldValue-1]) + "…"
+	}
+	return out
+}
+
+func formatSourceResult(r SourceResult) string {
+	took := ""
+	if r.Duration > 0 {
+		took = r.Duration.Round(time.Second).String()
+	}
+
+	switch {
+	case r.Err != nil:
+		msg := strings.ReplaceAll(strings.TrimSpace(r.Err.Error()), "`", "'")
+		if runes := []rune(msg); len(runes) > maxSourceErrorLength {
+			msg = string(runes[:maxSourceErrorLength-1]) + "…"
+		}
+		if took != "" {
+			return fmt.Sprintf("❌ **%s**: failed after %s: `%s`", r.Name, took, msg)
+		}
+		return fmt.Sprintf("❌ **%s**: failed: `%s`", r.Name, msg)
+	case r.Recovered:
+		return fmt.Sprintf("♻️ **%s**: %d listings (from checkpoint)", r.Name, r.Listings)
+	}
+
+	icon := "✅"
+	if r.Listings == 0 {
+		icon = "⚠️"
+	}
+	line := fmt.Sprintf("%s **%s**: %d listings", icon, r.Name, r.Listings)
+	if took != "" {
+		line += fmt.Sprintf(" (%s)", took)
+	}
+	return line
+}
+
+// SendScraperCompleteEmbed sends a Discord embed notification when the scraper
+// completes, with how each source fared.
+func SendScraperCompleteEmbed(startTime time.Time, totalListings int, sources []SourceResult) error {
 	// Get webhook URL from environment variable
 	webhookURL := os.Getenv("DISCORD_WEBHOOK_URL")
 	if webhookURL == "" {
@@ -146,13 +223,29 @@ func SendScraperCompleteEmbed(startTime time.Time, totalListings int) error {
 	// Current time in RFC3339 format
 	endTime := time.Now().Format(time.RFC3339)
 
+	unhealthy := 0
+	for _, s := range sources {
+		if !s.Healthy() {
+			unhealthy++
+		}
+	}
+
+	title := "✅ Scraper Completed"
+	description := "All sources scraped successfully"
+	color := 5763719 // Green
+	if unhealthy > 0 {
+		title = "⚠️ Scraper Completed With Problems"
+		description = fmt.Sprintf("%d of %d sources failed or returned no listings", unhealthy, len(sources))
+		color = 15105570 // Orange
+	}
+
 	// Create embed payload
 	payload := map[string]interface{}{
 		"embeds": []map[string]interface{}{
 			{
-				"title":       "✅ Scraper Completed",
-				"description": "Job scraping process has completed successfully",
-				"color":       5763719, // Green color
+				"title":       title,
+				"description": description,
+				"color":       color,
 				"fields": []map[string]interface{}{
 					{
 						"name":   "End Time",
@@ -168,6 +261,11 @@ func SendScraperCompleteEmbed(startTime time.Time, totalListings int) error {
 						"name":   "Total Listings",
 						"value":  fmt.Sprintf("%d", totalListings),
 						"inline": true,
+					},
+					{
+						"name":   "Sources",
+						"value":  FormatSourceResults(sources),
+						"inline": false,
 					},
 				},
 				"footer": map[string]interface{}{
