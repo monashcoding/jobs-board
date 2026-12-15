@@ -93,6 +93,10 @@ func RunScraper() {
 
 	// Collect all listings from active scrapers
 	var allListings []models.Listing
+	// How each source fared, for the completion embed. A source that fails
+	// is otherwise easy to miss: its error is one line among many, and the
+	// run still "completes".
+	var sourceResults []utils.SourceResult
 
 	for _, s := range scrapers {
 		if config.ShouldRunScraper(s.Name()) {
@@ -103,6 +107,11 @@ func RunScraper() {
 			if resume.Complete() {
 				utils.Custom("Scraper %s recovered %d listings from a checkpoint.", s.Name(), len(resume.Listings()))
 				allListings = append(allListings, resume.Listings()...)
+				sourceResults = append(sourceResults, utils.SourceResult{
+					Name:      s.Name(),
+					Listings:  len(resume.Listings()),
+					Recovered: true,
+				})
 				continue
 			}
 
@@ -115,11 +124,17 @@ func RunScraper() {
 			}
 
 			utils.Log("Running scraper %s...", s.Name())
+			scrapeStart := time.Now()
 			listings, err := s.Scrape(ctx)
+			result := utils.SourceResult{Name: s.Name(), Duration: time.Since(scrapeStart)}
 			if err != nil {
 				utils.Error("Error in %s scraper: %v", s.Name(), err)
+				result.Err = err
+				sourceResults = append(sourceResults, result)
 				continue
 			}
+			result.Listings = len(listings)
+			sourceResults = append(sourceResults, result)
 
 			if !banksItself {
 				for i, listing := range listings {
@@ -160,7 +175,7 @@ func RunScraper() {
 	utils.Success("Pipelines completed.")
 	utils.Custom("Total listings processed: %d", len(allListings))
 	// Send completion notification
-	if err := utils.SendScraperCompleteEmbed(startTime, len(allListings)); err != nil {
+	if err := utils.SendScraperCompleteEmbed(startTime, len(allListings), sourceResults); err != nil {
 		utils.Warn("Failed to send completion notification to Discord: %v", err)
 	}
 }
