@@ -243,7 +243,9 @@ func (s *service) executeRequest(ctx context.Context, req *http.Request) (*http.
 
 		proxyUrlParsed, err := url.Parse(proxyURL)
 		if err != nil {
-			return nil, err
+			// The parse error quotes the URL, which embeds the proxy
+			// password, and scraper errors are posted to Discord.
+			return nil, fmt.Errorf("invalid proxy URL")
 		}
 
 		// Extract session ID from proxy URL

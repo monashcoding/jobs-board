@@ -143,3 +143,61 @@ func TestSendScraperCompleteEmbedPayload(t *testing.T) {
 		})
 	}
 }
+
+func TestRedactSecrets(t *testing.T) {
+	t.Setenv("BRIGHTDATA_PASSWORD", "hunter2pass")
+	t.Setenv("OPENAI_API_KEY", "sk-test-abc123")
+
+	cases := []struct {
+		name  string
+		input string
+		leaks []string
+	}{
+		{
+			name:  "proxy url userinfo",
+			input: `parse "http://brd-customer-1-zone-x:hunter2pass@brd.superproxy.io:33335": invalid port`,
+			leaks: []string{"hunter2pass", "brd-customer-1-zone-x"},
+		},
+		{
+			name:  "mongodb uri",
+			input: "connect mongodb+srv://admin:s3cret@cluster0.example.net/db failed",
+			leaks: []string{"s3cret", "admin:"},
+		},
+		{
+			name:  "query string",
+			input: `Get "https://api.example.com/jobs?token=abc&page=2": EOF`,
+			leaks: []string{"token=abc"},
+		},
+		{
+			name:  "bare secret env value",
+			input: "401 Unauthorized for key sk-test-abc123",
+			leaks: []string{"sk-test-abc123"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := RedactSecrets(tc.input)
+			for _, leak := range tc.leaks {
+				if strings.Contains(got, leak) {
+					t.Errorf("RedactSecrets(%q) = %q, still contains %q", tc.input, got, leak)
+				}
+			}
+		})
+	}
+}
+
+func TestRedactSecretsKeepsPlainErrors(t *testing.T) {
+	in := "failed to scrape Prosple: GraphQL query failed: status 403"
+	if got := RedactSecrets(in); got != in {
+		t.Errorf("RedactSecrets(%q) = %q, want unchanged", in, got)
+	}
+}
+
+func TestFormatSourceResultsRedactsErrors(t *testing.T) {
+	err := errors.New(`parse "http://user-1:pw999@brd.superproxy.io:33335": bad`)
+	got := FormatSourceResults([]SourceResult{{Name: "linkedin", Err: err}})
+	if strings.Contains(got, "pw999") {
+		t.Errorf("proxy password leaked into embed: %q", got)
+	}
+}
