@@ -8,7 +8,7 @@ export const HIDDEN_JOBS_COOKIE = "mploy_hidden_jobs";
 const MAX_HIDDEN_JOBS = 140;
 const SEPARATOR = ".";
 
-export const jobIdSchema = z.string().regex(/^[a-f\d]{24}$/i);
+export const jobIdSchema = z.string().regex(/^[a-f\d]{24}$/);
 
 export function parseHiddenJobIds(raw: string | undefined): string[] {
   if (!raw) return [];

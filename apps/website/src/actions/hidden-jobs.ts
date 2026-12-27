@@ -37,6 +37,14 @@ export async function unhideJob(jobId: string) {
 
 export async function getHiddenJobs(): Promise<Job[]> {
   const ids = await getHiddenJobIds();
+  const jobs = await getJobsByIds(ids.toReversed());
 
-  return getJobsByIds(ids.toReversed());
+  // Expired listings can't be shown or unhidden, so they're dropped here.
+  if (jobs.length < ids.length) {
+    const found = new Set(jobs.map((job) => job.id));
+
+    await saveHiddenJobIds(ids.filter((id) => found.has(id)));
+  }
+
+  return jobs;
 }
