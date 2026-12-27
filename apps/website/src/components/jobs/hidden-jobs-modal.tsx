@@ -12,15 +12,23 @@ export default function HiddenJobsModal() {
   const { hiddenJobIds, unhideJob } = useHiddenJobs();
   const [opened, setOpened] = useState(false);
   const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  if (hiddenJobIds.length === 0) return null;
+  // Unhiding the last job unmounts the list but not this component, so the
+  // open state is reset here or the list would reopen on the next hide.
+  if (hiddenJobIds.length === 0) {
+    if (opened) setOpened(false);
+
+    return null;
+  }
 
   const open = () => {
     setOpened(true);
     setJobs(null);
+    setLoadFailed(false);
     getHiddenJobs()
       .then(setJobs)
-      .catch(() => setJobs([]));
+      .catch(() => setLoadFailed(true));
   };
 
   const visibleJobs = jobs?.filter((job) => hiddenJobIds.includes(job.id));
@@ -46,7 +54,11 @@ export default function HiddenJobsModal() {
         radius="lg"
         padding="md"
       >
-        {!visibleJobs ? (
+        {loadFailed ? (
+          <Text size="sm" c="dimmed">
+            {"Couldn't load your hidden jobs. Try again."}
+          </Text>
+        ) : !visibleJobs ? (
           <div className="flex flex-col gap-2">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} height={64} radius="lg" />
