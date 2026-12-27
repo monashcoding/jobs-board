@@ -8,6 +8,8 @@ import NoResults from "@/components/ui/no-results";
 import { Suspense } from "react";
 import JobListLoading from "@/components/layout/job-list-loading";
 import JobDetailsLoading from "@/components/layout/job-details-loading";
+import { getBlockedCompanies } from "@/lib/blocked-companies";
+import { BlockedCompaniesProvider } from "@/context/blocked-companies/blocked-companies-provider";
 
 export const metadata = {
   title: "Jobs",
@@ -24,13 +26,16 @@ export default async function JobsPage({
   // searchParams is a promise that resolves to an object containing the search
   // parameters of the current URL.
 
-  const filters = await searchParams;
+  const [filters, blockedCompanies] = await Promise.all([
+    searchParams,
+    getBlockedCompanies(),
+  ]);
 
   // Fetch regular jobs with pagination.
-  const { jobs, total } = await getJobs(filters);
+  const { jobs, total } = await getJobs(filters, { blockedCompanies });
 
   return (
-    <>
+    <BlockedCompaniesProvider blockedCompanies={blockedCompanies}>
       <FilterSection _totalJobs={total} />
 
       {total <= 0 ? (
@@ -50,6 +55,6 @@ export default async function JobsPage({
           </div>
         </div>
       )}
-    </>
+    </BlockedCompaniesProvider>
   );
 }
