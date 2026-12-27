@@ -1,4 +1,4 @@
-import { MongoClient, ObjectId } from "mongodb";
+import { type Document, MongoClient, ObjectId } from "mongodb";
 import type { JobFilters, CompanyFacet } from "@/types/filters";
 import type { Job } from "@/types/job";
 import type { ListingDocument } from "@/types/job.gen";
@@ -14,6 +14,14 @@ type CacheValue = { jobs: Job[]; total: number } | Job;
 
 const jobCache = new LRUCache<string, CacheValue>({
   max: 500,
+  ttl: 1000 * 3600, // 1 hour
+  allowStale: false,
+});
+
+// Sponsored picks are cached per filter set rather than per visitor, so
+// blocking a company doesn't reshuffle the sponsored slots.
+const sponsorCache = new LRUCache<string, Document[]>({
+  max: 200,
   ttl: 1000 * 3600, // 1 hour
   allowStale: false,
 });
@@ -260,25 +268,35 @@ export async function getJobs(
 
         return result;
       } else {
-        const sponsoredQuery = { ...query, is_sponsored: true };
+        const sponsorKey = `sponsors:${JSON.stringify(normalizedFilters)}:${minSponsors}`;
+        let candidates = sponsorCache.get(sponsorKey);
 
-        let sponsoredJobs = await collection
-          .aggregate([
-            { $match: sponsoredQuery },
-            { $sample: { size: minSponsors * 8 } },
-          ])
-          .toArray();
+        if (!candidates) {
+          const sampled = await collection
+            .aggregate([
+              { $match: { ...buildJobQuery(filters), is_sponsored: true } },
+              { $sample: { size: minSponsors * 8 } },
+            ])
+            .toArray();
 
-        // Sort by tier (platinum=0 first, gold=1, silver=2, unknown=3),
-        // shuffling randomly within each tier.
-        sponsoredJobs = sponsoredJobs
-          .map((job) => ({
-            job,
-            rank: SPONSOR_TIERS[job.company?.name as string] ?? 3,
-            rand: Math.random(),
-          }))
-          .sort((a, b) => a.rank - b.rank || a.rand - b.rand)
-          .map(({ job }) => job)
+          // Sort by tier (platinum=0 first, gold=1, silver=2, unknown=3),
+          // shuffling randomly within each tier.
+          candidates = sampled
+            .map((job) => ({
+              job,
+              rank: SPONSOR_TIERS[job.company?.name as string] ?? 3,
+              rand: Math.random(),
+            }))
+            .sort((a, b) => a.rank - b.rank || a.rand - b.rand)
+            .map(({ job }) => job);
+
+          sponsorCache.set(sponsorKey, candidates);
+        }
+
+        const blockedSet = new Set(blockedCompanies);
+
+        const sponsoredJobs: Document[] = candidates
+          .filter((job) => !blockedSet.has(job.company?.name))
           .slice(0, minSponsors)
           .map((job) => ({ ...job, highlight: true }));
 
