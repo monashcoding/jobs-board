@@ -15,11 +15,16 @@ import { trackJobView } from "@/actions/analytics";
 
 interface JobListProps {
   jobs: Job[]; // Regular jobs
+  total: number;
 }
 
-export default function JobList({ jobs }: JobListProps) {
+const PAGE_SIZE = 20;
+
+export default function JobList({ jobs, total }: JobListProps) {
   //export default function JobList({ jobs, sponsoredJobs }: JobListProps) {
-  const { selectedJob, setSelectedJob, isLoading } = useFilterContext();
+  const { selectedJob, setSelectedJob, isLoading, filters, updateFilters } =
+    useFilterContext();
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const searchParams = useSearchParams();
@@ -30,6 +35,15 @@ export default function JobList({ jobs }: JobListProps) {
       setSelectedJob(jobs[0] ?? null);
     }
   }, [jobs, selectedJob, setSelectedJob]);
+
+  // Blocking or hiding everything on the last page leaves it past the end.
+  useEffect(() => {
+    const lastPage = Math.max(Math.ceil(total / PAGE_SIZE), 1);
+
+    if (jobs.length === 0 && filters.filters.page > lastPage) {
+      updateFilters({ filters: { ...filters.filters, page: lastPage } });
+    }
+  }, [jobs, total, filters, updateFilters]);
 
   if (isLoading) return <JobListLoading />;
 

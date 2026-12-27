@@ -302,19 +302,21 @@ export function CompanyFilterSection() {
           <Text size="xs" c="dimmed" mb={6}>
             Blocked
           </Text>
-          <Pill.Group gap={6}>
-            {blockedCompanies.map((company) => (
-              <Pill
-                key={company}
-                withRemoveButton
-                onRemove={() => unblockCompany(company)}
-                removeButtonProps={{ "aria-label": `Unblock ${company}` }}
-                bg="selected"
-              >
-                {company}
-              </Pill>
-            ))}
-          </Pill.Group>
+          <ScrollArea.Autosize mah={64} type="auto" offsetScrollbars>
+            <Pill.Group gap={6}>
+              {blockedCompanies.map((company) => (
+                <Pill
+                  key={company}
+                  withRemoveButton
+                  onRemove={() => unblockCompany(company)}
+                  removeButtonProps={{ "aria-label": `Unblock ${company}` }}
+                  bg="selected"
+                >
+                  {company}
+                </Pill>
+              ))}
+            </Pill.Group>
+          </ScrollArea.Autosize>
         </div>
       )}
 

@@ -6,7 +6,11 @@ export const BLOCKED_COMPANIES_COOKIE = "mploy_blocked_companies";
 // Browsers cap a cookie at about 4 KB, including its name and attributes.
 const MAX_COOKIE_VALUE_BYTES = 3500;
 
-export const companyNameSchema = z.string().trim().min(1).max(200);
+// Not trimmed: the query matches company.name exactly as it's stored.
+export const companyNameSchema = z
+  .string()
+  .max(200)
+  .refine((name) => name.trim().length > 0);
 
 const blockedCompaniesSchema = z.array(companyNameSchema);
 
