@@ -6,6 +6,7 @@ import { useFilterContext } from "@/context/filter/filter-context";
 import { useEffect } from "react";
 import FilterModal from "@/components/filters/filter-modal";
 import ResetFilters from "@/components/filters/reset-filters";
+import HiddenJobsModal from "@/components/jobs/hidden-jobs-modal";
 
 interface FilterSectionProps {
   _totalJobs: number;
@@ -26,6 +27,7 @@ export default function FilterSection({ _totalJobs }: FilterSectionProps) {
 
       <div className="flex flex-row items-center">
         <ResetFilters className={"pr-4"} />
+        <HiddenJobsModal />
         <FilterModal />
       </div>
     </div>
