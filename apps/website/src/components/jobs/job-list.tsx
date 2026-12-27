@@ -26,7 +26,7 @@ export default function JobList({ jobs }: JobListProps) {
   const ref = searchParams.get("ref");
 
   useEffect(() => {
-    if (!selectedJob) {
+    if (!selectedJob || !jobs.some((job) => job.id === selectedJob.id)) {
       setSelectedJob(jobs[0] ?? null);
     }
   }, [jobs, selectedJob, setSelectedJob]);
