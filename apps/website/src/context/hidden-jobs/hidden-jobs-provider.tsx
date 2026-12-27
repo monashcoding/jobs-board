@@ -1,12 +1,14 @@
 "use client";
 
-import { type ReactNode, useTransition } from "react";
+import type { ReactNode } from "react";
+import { notifications } from "@mantine/notifications";
 import { HiddenJobsContext } from "./hidden-jobs-context";
 import {
   hideJob as hideJobAction,
   unhideJob as unhideJobAction,
 } from "@/actions/hidden-jobs";
 import { showUndoToast } from "@/components/ui/undo-toast";
+import { usePreferenceAction } from "@/lib/preference-action";
 
 export function HiddenJobsProvider({
   hiddenJobIds,
@@ -15,20 +17,26 @@ export function HiddenJobsProvider({
   hiddenJobIds: string[];
   children: ReactNode;
 }) {
-  const [, startTransition] = useTransition();
+  const runAction = usePreferenceAction();
 
   const unhideJob = (jobId: string) => {
-    startTransition(() => unhideJobAction(jobId));
+    runAction(
+      () => unhideJobAction(jobId),
+      "Couldn't unhide that job. Try again.",
+    );
   };
 
   const hideJob = (jobId: string) => {
-    startTransition(() => hideJobAction(jobId));
-
-    showUndoToast({
-      id: `hidden-job-${jobId}`,
+    const toastId = showUndoToast({
       message: "Job hidden",
       onUndo: () => unhideJob(jobId),
     });
+
+    runAction(
+      () => hideJobAction(jobId),
+      "Couldn't hide that job. Try again.",
+      () => notifications.hide(toastId),
+    );
   };
 
   return (

@@ -2,14 +2,14 @@ import { Button, Group, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 
 export function showUndoToast({
-  id,
   message,
   onUndo,
 }: {
-  id: string;
   message: string;
   onUndo: () => void;
-}) {
+}): string {
+  const id = `undo-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
   notifications.show({
     id,
     className: "mploy-popover mploy-toast",
@@ -31,4 +31,10 @@ export function showUndoToast({
       </Group>
     ),
   });
+
+  return id;
+}
+
+export function showErrorToast(message: string) {
+  notifications.show({ color: "red", className: "mploy-popover", message });
 }
