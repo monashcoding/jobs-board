@@ -18,14 +18,36 @@ export function BlockedCompaniesProvider({
 }) {
   const [, startTransition] = useTransition();
 
+  // A rejected action inside a transition is thrown to the page's error
+  // boundary, so failures are caught here and shown as a toast instead.
+  const runAction = (
+    action: () => Promise<void>,
+    failureMessage: string,
+    onFailure?: () => void,
+  ) => {
+    startTransition(async () => {
+      try {
+        await action();
+      } catch {
+        onFailure?.();
+        notifications.show({
+          color: "red",
+          className: "mploy-popover",
+          message: failureMessage,
+        });
+      }
+    });
+  };
+
   const unblockCompany = (company: string) => {
-    startTransition(() => unblockCompanyAction(company));
+    runAction(
+      () => unblockCompanyAction(company),
+      `Couldn't unblock ${company}. Try again.`,
+    );
   };
 
   const blockCompany = (company: string) => {
-    startTransition(() => blockCompanyAction(company));
-
-    const id = `blocked-company-${company}`;
+    const id = `blocked-company-${company}-${Date.now()}`;
 
     notifications.show({
       id,
@@ -48,6 +70,12 @@ export function BlockedCompaniesProvider({
         </Group>
       ),
     });
+
+    runAction(
+      () => blockCompanyAction(company),
+      `Couldn't block ${company}. Try again.`,
+      () => notifications.hide(id),
+    );
   };
 
   return (
