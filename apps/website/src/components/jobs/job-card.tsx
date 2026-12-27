@@ -7,6 +7,7 @@ import { formatCapString, getTimeAgo } from "@/lib/utils";
 import Badge from "@/components/ui/badge";
 import DOMPurify from "dompurify";
 import CompanyLogo from "@/components/jobs/company-logo";
+import JobCardMenu from "@/components/jobs/job-card-menu";
 
 interface JobCardProps {
   job: Job;
@@ -50,9 +51,10 @@ export default function JobCard({ job, isSelected, isSponsor }: JobCardProps) {
               </span>
             </div>
           </div>
-          <span className={"text-xs flex-shrink-0"}>
-            {getTimeAgo(job.created_at)}
-          </span>
+          <div className="flex flex-shrink-0 items-center gap-1 -mt-1 -mr-1">
+            <span className="text-xs">{getTimeAgo(job.created_at)}</span>
+            <JobCardMenu company={job.company.name} />
+          </div>
         </div>
         <div
           dangerouslySetInnerHTML={{

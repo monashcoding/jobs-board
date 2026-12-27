@@ -1,4 +1,4 @@
-import { MongoClient, ObjectId } from "mongodb";
+import { type Document, MongoClient, ObjectId } from "mongodb";
 import type { JobFilters, CompanyFacet } from "@/types/filters";
 import type { Job } from "@/types/job";
 import type { ListingDocument } from "@/types/job.gen";
@@ -14,6 +14,14 @@ type CacheValue = { jobs: Job[]; total: number } | Job;
 
 const jobCache = new LRUCache<string, CacheValue>({
   max: 500,
+  ttl: 1000 * 3600, // 1 hour
+  allowStale: false,
+});
+
+// Sponsored picks are cached per filter set rather than per visitor, so
+// blocking a company doesn't reshuffle the sponsored slots.
+const sponsorCache = new LRUCache<string, Document[]>({
+  max: 200,
   ttl: 1000 * 3600, // 1 hour
   allowStale: false,
 });
@@ -90,12 +98,13 @@ function readArrayFilter(
  * @param additional - Additional query overrides (e.g. { is_sponsored: true }).
  * @param options - includeCompanyExclusion (default true): set false when
  *   building the company-facet match so a facet ignores its own selection.
+ *   blockedCompanies: the visitor's blocked companies, always excluded.
  * @returns The query object to use with MongoDB.
  */
 function buildJobQuery(
   filters: Partial<JobFilters>,
   additional?: Record<string, unknown>,
-  options?: { includeCompanyExclusion?: boolean },
+  options?: { includeCompanyExclusion?: boolean; blockedCompanies?: string[] },
 ) {
   const includeCompanyExclusion = options?.includeCompanyExclusion ?? true;
   const raw = JSON.parse(JSON.stringify(filters)) as Record<string, unknown>;
@@ -122,16 +131,22 @@ function buildJobQuery(
     "excludedCompanies",
   );
 
+  const hiddenCompanies = [
+    ...new Set([
+      ...(includeCompanyExclusion ? excludedCompanies : []),
+      ...(options?.blockedCompanies ?? []),
+    ]),
+  ];
+
   const query = {
     outdated: false,
     ...(workingRights.length && { working_rights: { $in: workingRights } }),
     ...(locations.length && { locations: { $in: locations } }),
     ...(industryFields.length && { industry_field: { $in: industryFields } }),
     ...(jobTypes.length && { type: { $in: jobTypes } }),
-    ...(includeCompanyExclusion &&
-      excludedCompanies.length && {
-        "company.name": { $nin: excludedCompanies },
-      }),
+    ...(hiddenCompanies.length && {
+      "company.name": { $nin: hiddenCompanies },
+    }),
     ...(filters.search && {
       $or: [
         { title: { $regex: filters.search, $options: "i" } },
@@ -199,11 +214,15 @@ const SPONSOR_TIERS: Record<string, number> = {
  */
 export async function getJobs(
   filters: Partial<JobFilters>,
-  minSponsors: number = -1,
+  {
+    minSponsors = -1,
+    blockedCompanies = [],
+  }: { minSponsors?: number; blockedCompanies?: string[] } = {},
 ): Promise<{ jobs: Job[]; total: number }> {
   const page = filters.page || 1;
   const normalizedFilters = normalizeFiltersForKey(filters);
-  const cacheKey = `jobs:${JSON.stringify(normalizedFilters)}:${page}:${minSponsors}`;
+  const blockedKey = JSON.stringify([...blockedCompanies].sort());
+  const cacheKey = `jobs:${JSON.stringify(normalizedFilters)}:${page}:${minSponsors}:${blockedKey}`;
 
   // Check cache first
   const cached = jobCache.get(cacheKey);
@@ -221,7 +240,7 @@ export async function getJobs(
 
   return await withDbConnection(async (client) => {
     const collection = client.db("default").collection("active_jobs");
-    const query = buildJobQuery(filters);
+    const query = buildJobQuery(filters, undefined, { blockedCompanies });
     minSponsors = minSponsors === -1 ? (page == 1 ? 3 : 0) : minSponsors;
 
     try {
@@ -249,25 +268,35 @@ export async function getJobs(
 
         return result;
       } else {
-        const sponsoredQuery = { ...query, is_sponsored: true };
+        const sponsorKey = `sponsors:${JSON.stringify(normalizedFilters)}:${minSponsors}`;
+        let candidates = sponsorCache.get(sponsorKey);
 
-        let sponsoredJobs = await collection
-          .aggregate([
-            { $match: sponsoredQuery },
-            { $sample: { size: minSponsors * 8 } },
-          ])
-          .toArray();
+        if (!candidates) {
+          const sampled = await collection
+            .aggregate([
+              { $match: { ...buildJobQuery(filters), is_sponsored: true } },
+              { $sample: { size: minSponsors * 8 } },
+            ])
+            .toArray();
 
-        // Sort by tier (platinum=0 first, gold=1, silver=2, unknown=3),
-        // shuffling randomly within each tier.
-        sponsoredJobs = sponsoredJobs
-          .map((job) => ({
-            job,
-            rank: SPONSOR_TIERS[job.company?.name as string] ?? 3,
-            rand: Math.random(),
-          }))
-          .sort((a, b) => a.rank - b.rank || a.rand - b.rand)
-          .map(({ job }) => job)
+          // Sort by tier (platinum=0 first, gold=1, silver=2, unknown=3),
+          // shuffling randomly within each tier.
+          candidates = sampled
+            .map((job) => ({
+              job,
+              rank: SPONSOR_TIERS[job.company?.name as string] ?? 3,
+              rand: Math.random(),
+            }))
+            .sort((a, b) => a.rank - b.rank || a.rand - b.rand)
+            .map(({ job }) => job);
+
+          sponsorCache.set(sponsorKey, candidates);
+        }
+
+        const blockedSet = new Set(blockedCompanies);
+
+        const sponsoredJobs: Document[] = candidates
+          .filter((job) => !blockedSet.has(job.company?.name))
           .slice(0, minSponsors)
           .map((job) => ({ ...job, highlight: true }));
 

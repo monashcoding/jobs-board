@@ -21,6 +21,7 @@ import {
 } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useFilterContext } from "@/context/filter/filter-context";
+import { useBlockedCompanies } from "@/context/blocked-companies/blocked-companies-context";
 import { getCompanyFacets } from "@/actions/company-facets";
 import type { CompanyFacet } from "@/types/filters";
 
@@ -76,6 +77,7 @@ const CompanyRow = memo(function CompanyRow({
  */
 export function CompanyFilterSection() {
   const { filters, updateFilters } = useFilterContext();
+  const { blockedCompanies, unblockCompany } = useBlockedCompanies();
   const excluded = filters.filters.excludedCompanies;
 
   const [facets, setFacets] = useState<CompanyFacet[]>([]);
@@ -169,13 +171,20 @@ export function CompanyFilterSection() {
 
   const excludedSet = useMemo(() => new Set(excluded), [excluded]);
 
+  // Blocked companies are managed in their own row, not the checkbox list.
+  const availableFacets = useMemo(() => {
+    const blockedSet = new Set(blockedCompanies);
+
+    return facets.filter((f) => !blockedSet.has(f.company));
+  }, [facets, blockedCompanies]);
+
   const visibleFacets = useMemo(() => {
     const q = search.trim().toLowerCase();
 
-    if (!q) return facets;
+    if (!q) return availableFacets;
 
-    return facets.filter((f) => f.company.toLowerCase().includes(q));
-  }, [facets, search]);
+    return availableFacets.filter((f) => f.company.toLowerCase().includes(q));
+  }, [availableFacets, search]);
 
   // Recompute fades whenever the rendered list changes (load, search, toggle).
   useEffect(() => {
@@ -234,10 +243,10 @@ export function CompanyFilterSection() {
       <div className="flex flex-row items-center justify-between mb-2 min-h-[1.625rem]">
         <Text size="sm" fw={600}>
           Companies
-          {facets.length > 0 && (
+          {availableFacets.length > 0 && (
             <Text span size="sm" c="dimmed" fw={400}>
               {" "}
-              ({facets.length})
+              ({availableFacets.length})
             </Text>
           )}
         </Text>
@@ -287,6 +296,29 @@ export function CompanyFilterSection() {
           </Pill.Group>
         </div>
       </div>
+
+      {blockedCompanies.length > 0 && (
+        <div className="pb-3">
+          <Text size="xs" c="dimmed" mb={6}>
+            Blocked
+          </Text>
+          <ScrollArea.Autosize mah={64} type="auto" offsetScrollbars>
+            <Pill.Group gap={6}>
+              {blockedCompanies.map((company) => (
+                <Pill
+                  key={company}
+                  withRemoveButton
+                  onRemove={() => unblockCompany(company)}
+                  removeButtonProps={{ "aria-label": `Unblock ${company}` }}
+                  bg="selected"
+                >
+                  {company}
+                </Pill>
+              ))}
+            </Pill.Group>
+          </ScrollArea.Autosize>
+        </div>
+      )}
 
       <TextInput
         placeholder="Search companies..."

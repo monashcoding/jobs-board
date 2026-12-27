@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FilterSectionGroup } from "./filter-section-group";
 import { CompanyFilterSection } from "./company-filter-section";
 import { useFilterContext } from "@/context/filter/filter-context";
+import { useBlockedCompanies } from "@/context/blocked-companies/blocked-companies-context";
 import {
   INDUSTRY_FIELDS,
   LOCATIONS,
@@ -17,7 +18,12 @@ const PANEL_HEIGHT = 460;
 export default function FilterModal() {
   const [opened, setOpened] = useState(false);
   const { filters, updateFilters } = useFilterContext();
-  const hiddenCompanyCount = filters.filters.excludedCompanies.length;
+  const { blockedCompanies } = useBlockedCompanies();
+
+  const hiddenCompanyCount = new Set([
+    ...filters.filters.excludedCompanies,
+    ...blockedCompanies,
+  ]).size;
 
   const handleToggle = (filterKey: string, value: string) => {
     // @ts-expect-error TODO: Fix type error
