@@ -1,13 +1,15 @@
 "use client";
 
 import { ActionIcon, Menu } from "@mantine/core";
-import { IconBan, IconDots } from "@tabler/icons-react";
+import { IconBan, IconDots, IconEyeOff } from "@tabler/icons-react";
 import { useBlockedCompanies } from "@/context/blocked-companies/blocked-companies-context";
+import { useHiddenJobs } from "@/context/hidden-jobs/hidden-jobs-context";
+import type { Job } from "@/types/job";
 
-export default function JobCardMenu({ company }: { company: string }) {
+export default function JobCardMenu({ job }: { job: Job }) {
   const { blockCompany } = useBlockedCompanies();
-
-  if (!company.trim()) return null;
+  const { hideJob } = useHiddenJobs();
+  const company = job.company.name;
 
   // The dropdown renders in a portal, but React still bubbles its clicks up
   // the component tree to the card, which would select the job.
@@ -25,18 +27,26 @@ export default function JobCardMenu({ company }: { company: string }) {
             color="gray"
             size="sm"
             radius="xl"
-            aria-label={`More actions for ${company}`}
+            aria-label={`More actions for ${job.title} at ${company}`}
           >
             <IconDots size={16} />
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item
-            leftSection={<IconBan size={14} />}
-            onClick={() => blockCompany(company)}
+            leftSection={<IconEyeOff size={14} />}
+            onClick={() => hideJob(job.id)}
           >
-            Block {company}
+            Hide this job
           </Menu.Item>
+          {company.trim() && (
+            <Menu.Item
+              leftSection={<IconBan size={14} />}
+              onClick={() => blockCompany(company)}
+            >
+              Block {company}
+            </Menu.Item>
+          )}
         </Menu.Dropdown>
       </Menu>
     </div>

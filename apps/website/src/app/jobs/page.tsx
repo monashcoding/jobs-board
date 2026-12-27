@@ -10,6 +10,8 @@ import JobListLoading from "@/components/layout/job-list-loading";
 import JobDetailsLoading from "@/components/layout/job-details-loading";
 import { getBlockedCompanies } from "@/lib/blocked-companies";
 import { BlockedCompaniesProvider } from "@/context/blocked-companies/blocked-companies-provider";
+import { getHiddenJobIds } from "@/lib/hidden-jobs";
+import { HiddenJobsProvider } from "@/context/hidden-jobs/hidden-jobs-provider";
 
 export const metadata = {
   title: "Jobs",
@@ -26,35 +28,41 @@ export default async function JobsPage({
   // searchParams is a promise that resolves to an object containing the search
   // parameters of the current URL.
 
-  const [filters, blockedCompanies] = await Promise.all([
+  const [filters, blockedCompanies, hiddenJobIds] = await Promise.all([
     searchParams,
     getBlockedCompanies(),
+    getHiddenJobIds(),
   ]);
 
   // Fetch regular jobs with pagination.
-  const { jobs, total } = await getJobs(filters, { blockedCompanies });
+  const { jobs, total } = await getJobs(filters, {
+    blockedCompanies,
+    hiddenJobIds,
+  });
 
   return (
     <BlockedCompaniesProvider blockedCompanies={blockedCompanies}>
-      <FilterSection _totalJobs={total} />
+      <HiddenJobsProvider hiddenJobIds={hiddenJobIds}>
+        <FilterSection _totalJobs={total} />
 
-      {total <= 0 ? (
-        <NoResults />
-      ) : (
-        <div className="mt-4 flex flex-col lg:flex-row">
-          <div id="job-list-container" className="lg:pr-1 w-full lg:w-[35%]">
-            <Suspense fallback={<JobListLoading />}>
-              <JobList jobs={jobs} total={total} />
-            </Suspense>
-          </div>
+        {total <= 0 ? (
+          <NoResults />
+        ) : (
+          <div className="mt-4 flex flex-col lg:flex-row">
+            <div id="job-list-container" className="lg:pr-1 w-full lg:w-[35%]">
+              <Suspense fallback={<JobListLoading />}>
+                <JobList jobs={jobs} total={total} />
+              </Suspense>
+            </div>
 
-          <div className="hidden lg:block lg:w-[65%] overflow-y-auto h-[calc(100svh-140px)] lg:h-[calc(100svh-180px)]">
-            <Suspense fallback={<JobDetailsLoading />}>
-              <JobDetails />
-            </Suspense>
+            <div className="hidden lg:block lg:w-[65%] overflow-y-auto h-[calc(100svh-140px)] lg:h-[calc(100svh-180px)]">
+              <Suspense fallback={<JobDetailsLoading />}>
+                <JobDetails />
+              </Suspense>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </HiddenJobsProvider>
     </BlockedCompaniesProvider>
   );
 }

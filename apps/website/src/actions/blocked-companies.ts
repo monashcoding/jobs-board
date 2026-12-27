@@ -1,15 +1,13 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { env } from "@/lib/env";
 import {
   BLOCKED_COMPANIES_COOKIE,
   companyNameSchema,
   getBlockedCompanies,
   serializeBlockedCompanies,
 } from "@/lib/blocked-companies";
-
-const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
+import { preferenceCookieOptions } from "@/lib/preference-cookie";
 
 async function saveBlockedCompanies(companies: string[]) {
   const cookieStore = await cookies();
@@ -17,13 +15,7 @@ async function saveBlockedCompanies(companies: string[]) {
   cookieStore.set(
     BLOCKED_COMPANIES_COOKIE,
     serializeBlockedCompanies(companies),
-    {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: env.NODE_ENV === "production",
-      path: "/",
-      maxAge: ONE_YEAR_IN_SECONDS,
-    },
+    preferenceCookieOptions,
   );
 }
 

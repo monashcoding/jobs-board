@@ -53,7 +53,7 @@ export default function JobCard({ job, isSelected, isSponsor }: JobCardProps) {
           </div>
           <div className="flex flex-shrink-0 items-center gap-1 -mt-1 -mr-1">
             <span className="text-xs">{getTimeAgo(job.created_at)}</span>
-            <JobCardMenu company={job.company.name} />
+            <JobCardMenu job={job} />
           </div>
         </div>
         <div
