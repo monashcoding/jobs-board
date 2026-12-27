@@ -230,7 +230,7 @@ export function CompanyFilterSection() {
   const clearCompanies = useCallback(() => setExcluded([]), [setExcluded]);
 
   return (
-    <div className="mb-6">
+    <div className="flex h-full flex-col">
       <div className="flex flex-row items-center justify-between mb-2 min-h-[1.625rem]">
         <Text size="sm" fw={600}>
           Companies
@@ -309,9 +309,9 @@ export function CompanyFilterSection() {
           No companies match the current filters.
         </Text>
       ) : (
-        <div className="relative">
-          <ScrollArea.Autosize
-            mah={260}
+        <div className="relative min-h-0 flex-1">
+          <ScrollArea
+            h="100%"
             type="auto"
             offsetScrollbars
             viewportRef={viewportRef}
@@ -328,7 +328,7 @@ export function CompanyFilterSection() {
                 />
               ))}
             </div>
-          </ScrollArea.Autosize>
+          </ScrollArea>
 
           <div
             className={`pointer-events-none absolute inset-x-0 top-0 h-6 transition-opacity duration-150 ${

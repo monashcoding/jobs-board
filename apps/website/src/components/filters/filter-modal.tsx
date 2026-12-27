@@ -1,4 +1,4 @@
-import { Modal, Button, ScrollArea, Group } from "@mantine/core";
+import { Modal, Button, ScrollArea, Group, Tabs } from "@mantine/core";
 import { IconFilter } from "@tabler/icons-react";
 import { useState } from "react";
 import { FilterSectionGroup } from "./filter-section-group";
@@ -12,9 +12,12 @@ import {
 } from "@/types/job";
 import ResetFilters from "@/components/filters/reset-filters";
 
+const PANEL_HEIGHT = 460;
+
 export default function FilterModal() {
   const [opened, setOpened] = useState(false);
   const { filters, updateFilters } = useFilterContext();
+  const hiddenCompanyCount = filters.filters.excludedCompanies.length;
 
   const handleToggle = (filterKey: string, value: string) => {
     // @ts-expect-error TODO: Fix type error
@@ -59,39 +62,68 @@ export default function FilterModal() {
         radius="lg"
         padding="md"
       >
-        <ScrollArea h={500} type="scroll" offsetScrollbars>
-          <div className="px-2">
-            <FilterSectionGroup
-              title="Industry"
-              options={[...INDUSTRY_FIELDS]}
-              selectedValues={filters.filters.industryFields}
-              onToggle={(value) => handleToggle("industryFields", value)}
-            />
+        <Tabs
+          defaultValue="filters"
+          keepMounted={false}
+          variant="pills"
+          radius="xl"
+          color="accent"
+          autoContrast
+        >
+          <Tabs.List mb="md">
+            <Tabs.Tab value="filters">Filters</Tabs.Tab>
+            <Tabs.Tab
+              value="companies"
+              rightSection={
+                hiddenCompanyCount > 0 && (
+                  <span className="text-xs opacity-70">
+                    {hiddenCompanyCount} hidden
+                  </span>
+                )
+              }
+            >
+              Companies
+            </Tabs.Tab>
+          </Tabs.List>
 
-            <FilterSectionGroup
-              title="Location"
-              options={[...LOCATIONS]}
-              selectedValues={filters.filters.locations}
-              onToggle={(value) => handleToggle("locations", value)}
-            />
+          <Tabs.Panel value="filters">
+            <ScrollArea h={PANEL_HEIGHT} type="scroll" offsetScrollbars>
+              <div className="px-2">
+                <FilterSectionGroup
+                  title="Industry"
+                  options={[...INDUSTRY_FIELDS]}
+                  selectedValues={filters.filters.industryFields}
+                  onToggle={(value) => handleToggle("industryFields", value)}
+                />
 
-            <FilterSectionGroup
-              title="Working Rights"
-              options={[...WORKING_RIGHTS]}
-              selectedValues={filters.filters.workingRights}
-              onToggle={(value) => handleToggle("workingRights", value)}
-            />
+                <FilterSectionGroup
+                  title="Location"
+                  options={[...LOCATIONS]}
+                  selectedValues={filters.filters.locations}
+                  onToggle={(value) => handleToggle("locations", value)}
+                />
 
-            <FilterSectionGroup
-              title="Experience"
-              options={[...JOB_TYPES]}
-              selectedValues={filters.filters.jobTypes}
-              onToggle={(value) => handleToggle("jobTypes", value)}
-            />
+                <FilterSectionGroup
+                  title="Working Rights"
+                  options={[...WORKING_RIGHTS]}
+                  selectedValues={filters.filters.workingRights}
+                  onToggle={(value) => handleToggle("workingRights", value)}
+                />
 
+                <FilterSectionGroup
+                  title="Experience"
+                  options={[...JOB_TYPES]}
+                  selectedValues={filters.filters.jobTypes}
+                  onToggle={(value) => handleToggle("jobTypes", value)}
+                />
+              </div>
+            </ScrollArea>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="companies" h={PANEL_HEIGHT} className="px-2">
             <CompanyFilterSection />
-          </div>
-        </ScrollArea>
+          </Tabs.Panel>
+        </Tabs>
       </Modal>
     </>
   );
