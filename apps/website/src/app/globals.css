@@ -72,6 +72,35 @@ body {
 }
 
 /* ==========================================================================
+   Floating popovers: job card menu and block toast
+   ========================================================================== */
+
+.mploy-popover {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(38, 38, 38, 0.72);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+
+/* Inner corners follow the outer ones: 12px radius minus 4px padding. */
+.mploy-popover-item {
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.mploy-popover-item[data-hovered] {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mploy-toast {
+  padding-inline-start: 14px;
+}
+.mploy-toast::before {
+  display: none;
+}
+
+/* ==========================================================================
    Signed-out product gates
    ========================================================================== */
 
