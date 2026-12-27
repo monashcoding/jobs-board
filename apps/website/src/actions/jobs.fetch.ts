@@ -91,12 +91,17 @@ function readArrayFilter(
  * @param options - includeCompanyExclusion (default true): set false when
  *   building the company-facet match so a facet ignores its own selection.
  *   blockedCompanies: the visitor's blocked companies, always excluded.
+ *   hiddenJobIds: the visitor's hidden jobs, always excluded.
  * @returns The query object to use with MongoDB.
  */
 function buildJobQuery(
   filters: Partial<JobFilters>,
   additional?: Record<string, unknown>,
-  options?: { includeCompanyExclusion?: boolean; blockedCompanies?: string[] },
+  options?: {
+    includeCompanyExclusion?: boolean;
+    blockedCompanies?: string[];
+    hiddenJobIds?: ObjectId[];
+  },
 ) {
   const includeCompanyExclusion = options?.includeCompanyExclusion ?? true;
   const raw = JSON.parse(JSON.stringify(filters)) as Record<string, unknown>;
@@ -138,6 +143,9 @@ function buildJobQuery(
     ...(jobTypes.length && { type: { $in: jobTypes } }),
     ...(hiddenCompanies.length && {
       "company.name": { $nin: hiddenCompanies },
+    }),
+    ...(options?.hiddenJobIds?.length && {
+      _id: { $nin: options.hiddenJobIds },
     }),
     ...(filters.search && {
       $or: [
@@ -209,12 +217,18 @@ export async function getJobs(
   {
     minSponsors = -1,
     blockedCompanies = [],
-  }: { minSponsors?: number; blockedCompanies?: string[] } = {},
+    hiddenJobIds = [],
+  }: {
+    minSponsors?: number;
+    blockedCompanies?: string[];
+    hiddenJobIds?: string[];
+  } = {},
 ): Promise<{ jobs: Job[]; total: number }> {
   const page = filters.page || 1;
   const normalizedFilters = normalizeFiltersForKey(filters);
   const blockedKey = JSON.stringify([...blockedCompanies].sort());
-  const cacheKey = `jobs:${JSON.stringify(normalizedFilters)}:${page}:${minSponsors}:${blockedKey}`;
+  const hiddenKey = JSON.stringify([...hiddenJobIds].sort());
+  const cacheKey = `jobs:${JSON.stringify(normalizedFilters)}:${page}:${minSponsors}:${blockedKey}:${hiddenKey}`;
 
   // Check cache first
   const cached = jobCache.get(cacheKey);
@@ -232,7 +246,13 @@ export async function getJobs(
 
   return await withDbConnection(async (client) => {
     const collection = client.db("default").collection("active_jobs");
-    const query = buildJobQuery(filters, undefined, { blockedCompanies });
+    const hiddenObjectIds = hiddenJobIds.map((id) => new ObjectId(id));
+
+    const query = buildJobQuery(filters, undefined, {
+      blockedCompanies,
+      hiddenJobIds: hiddenObjectIds,
+    });
+
     minSponsors = minSponsors === -1 ? (page == 1 ? 3 : 0) : minSponsors;
 
     try {
@@ -284,7 +304,12 @@ export async function getJobs(
 
         const sponsoredJobIds = sponsoredJobs.map((job) => job._id);
 
-        const filteredQuery = { ...query, _id: { $nin: sponsoredJobIds } };
+        // Setting `_id` here replaces the query's own `_id` condition, so the
+        // hidden jobs have to be excluded again alongside the sponsored ones.
+        const filteredQuery = {
+          ...query,
+          _id: { $nin: [...hiddenObjectIds, ...sponsoredJobIds] },
+        };
 
         const [otherJobs, total] = await Promise.all([
           collection
@@ -362,6 +387,27 @@ export async function getJobById(id: string): Promise<Job | null> {
     jobCache.set(cacheKey, serializedJob);
 
     return serializedJob;
+  });
+}
+
+export async function getJobsByIds(ids: string[]): Promise<Job[]> {
+  if (!ids.length) return [];
+
+  return await withDbConnection(async (client) => {
+    const collection = client.db("default").collection<MongoJob>("active_jobs");
+
+    const jobs = await collection
+      .find({
+        _id: { $in: ids.map((id) => new ObjectId(id)) },
+        outdated: false,
+      })
+      .toArray();
+
+    const jobsById = new Map(
+      jobs.map((job) => [job._id.toString(), serializeJob(job)]),
+    );
+
+    return ids.flatMap((id) => jobsById.get(id) ?? []);
   });
 }
 
