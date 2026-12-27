@@ -314,9 +314,14 @@ export async function getJobs(
         }
 
         const blockedSet = new Set(blockedCompanies);
+        const hiddenSet = new Set(hiddenJobIds);
 
         const sponsoredJobs: Document[] = candidates
-          .filter((job) => !blockedSet.has(job.company?.name))
+          .filter(
+            (job) =>
+              !blockedSet.has(job.company?.name) &&
+              !hiddenSet.has(job._id.toString()),
+          )
           .slice(0, minSponsors)
           .map((job) => ({ ...job, highlight: true }));
 
