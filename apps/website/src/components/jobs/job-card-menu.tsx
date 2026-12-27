@@ -11,8 +11,6 @@ export default function JobCardMenu({ job }: { job: Job }) {
   const { hideJob } = useHiddenJobs();
   const company = job.company.name;
 
-  if (!company.trim()) return null;
-
   // The dropdown renders in a portal, but React still bubbles its clicks up
   // the component tree to the card, which would select the job.
   return (
@@ -41,12 +39,14 @@ export default function JobCardMenu({ job }: { job: Job }) {
           >
             Hide this job
           </Menu.Item>
-          <Menu.Item
-            leftSection={<IconBan size={14} />}
-            onClick={() => blockCompany(company)}
-          >
-            Block {company}
-          </Menu.Item>
+          {company.trim() && (
+            <Menu.Item
+              leftSection={<IconBan size={14} />}
+              onClick={() => blockCompany(company)}
+            >
+              Block {company}
+            </Menu.Item>
+          )}
         </Menu.Dropdown>
       </Menu>
     </div>
