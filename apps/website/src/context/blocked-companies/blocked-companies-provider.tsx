@@ -1,13 +1,12 @@
 "use client";
 
 import { type ReactNode, useTransition } from "react";
-import { Button, Group, Text } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
 import { BlockedCompaniesContext } from "./blocked-companies-context";
 import {
   blockCompany as blockCompanyAction,
   unblockCompany as unblockCompanyAction,
 } from "@/actions/blocked-companies";
+import { showUndoToast } from "@/components/ui/undo-toast";
 
 export function BlockedCompaniesProvider({
   blockedCompanies,
@@ -25,28 +24,10 @@ export function BlockedCompaniesProvider({
   const blockCompany = (company: string) => {
     startTransition(() => blockCompanyAction(company));
 
-    const id = `blocked-company-${company}`;
-
-    notifications.show({
-      id,
-      className: "mploy-popover mploy-toast",
-      autoClose: 6000,
-      message: (
-        <Group justify="space-between" wrap="nowrap">
-          <Text size="sm">Blocked {company}</Text>
-          <Button
-            size="compact-xs"
-            variant="subtle"
-            color="accent"
-            onClick={() => {
-              notifications.hide(id);
-              unblockCompany(company);
-            }}
-          >
-            Undo
-          </Button>
-        </Group>
-      ),
+    showUndoToast({
+      id: `blocked-company-${company}`,
+      message: `Blocked ${company}`,
+      onUndo: () => unblockCompany(company),
     });
   };
 
